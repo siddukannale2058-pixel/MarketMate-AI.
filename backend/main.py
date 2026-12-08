@@ -173,10 +173,13 @@ def improvement_recommendations():
         if m['ctr_percent'] is not None and m['ctr_percent']>=1 and (m['conversion_rate_percent'] is None or m['conversion_rate_percent']>=2): out.append({'title':f'Keep testing {m["campaign_name"]}','detail':'Recorded engagement/conversion indicators do not trigger the simple low-performance checks. Run a controlled creative or audience test; this is not proof of success.'})
     return {'recommendations':out,'basis':'Transparent heuristic rules applied to manually entered campaign metrics; thresholds are indicative, not universal benchmarks.'}
 @app.post('/api/ai/generate-content')
-async def generate_content(x:GenerateIn):
-    key=os.getenv('GEMINI_API_KEY','').strip(); model=os.getenv('GEMINI_MODEL','gemini-2.0-flash')
-    prompt=f'''Create a useful small-business marketing draft. Do not invent product features, prices, reviews, guarantees, stock, certifications or results. Clearly use only supplied facts. Return JSON keys headline,caption,call_to_action,hashtags (array). Language: {x.language}; platform: {x.platform}; tone: {x.tone}; product: {x.product_name}; details: {x.product_description}; audience: {x.audience}; offer: {x.offer or 'none'}.'''
-  if key:
+async def generate_content(x: GenerateIn):
+    key = os.getenv('GEMINI_API_KEY', '').strip()
+    model = os.getenv('GEMINI_MODEL', 'gemini-2.0-flash')
+
+    prompt = f'''Create a useful small-business marketing draft. Do not invent product features, prices, reviews, guarantees, stock, certifications or results. Clearly use only supplied facts. Return JSON keys headline,caption,call_to_action,hashtags (array). Language: {x.language}; platform: {x.platform}; tone: {x.tone}; product: {x.product_name}; details: {x.product_description}; audience: {x.audience}; offer: {x.offer or 'none'}.'''
+
+    if key:
         try:
             async with httpx.AsyncClient(timeout=35) as client:
                 r = await client.post(
@@ -212,7 +215,18 @@ async def generate_content(x:GenerateIn):
         except Exception as e:
             print("GEMINI ERROR TYPE:", type(e).__name__)
             raise HTTPException(502, "AI content generation failed. Check backend logs.")
-    return {'mode':'template','notice':'Template-based draft, not an AI model response. Add GEMINI_API_KEY to enable Gemini. Edit and verify before publishing.','platform':x.platform,'language':x.language,'headline':f'Discover {x.product_name}','caption':f'Meet {x.product_name}{desc}. Made for {x.audience}. {x.offer} Ask us for details.','call_to_action':'Message us to learn more.','hashtags':['#ShopLocal','#SmallBusiness','#DiscoverLocal']}
+
+    desc = f' — {x.product_description}' if x.product_description else ''
+    return {
+        'mode': 'template',
+        'notice': 'Template-based draft, not an AI model response. Add GEMINI_API_KEY to enable Gemini. Edit and verify before publishing.',
+        'platform': x.platform,
+        'language': x.language,
+        'headline': f'Discover {x.product_name}',
+        'caption': f'Meet {x.product_name}{desc}. Made for {x.audience}. {x.offer} Ask us for details.',
+        'call_to_action': 'Message us to learn more.',
+        'hashtags': ['#ShopLocal', '#SmallBusiness', '#DiscoverLocal']
+    }
 @app.get('/api/dashboard')
 def dashboard():
     b=get_business(); ps=get_products(); cs=get_campaigns(); cu=get_customers(); an=analytics()['totals']
