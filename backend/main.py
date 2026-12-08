@@ -184,7 +184,13 @@ async def generate_content(x:GenerateIn):
             required={'headline','caption','call_to_action','hashtags'}
             if not required.issubset(result) or not isinstance(result['hashtags'],list): raise ValueError('Unexpected AI response schema')
             return {'mode':'gemini','notice':'AI-generated draft. Review factual claims and terms before publishing.','platform':x.platform,'language':x.language,**{k:result[k] for k in required}}
-        except Exception as e: raise HTTPException(502,f'AI provider error: {type(e).__name__}. Check key, model and network settings.')
+       except httpx.HTTPStatusError as e:
+            print("GEMINI HTTP STATUS:", e.response.status_code)
+            print("GEMINI ERROR DETAILS:", e.response.text[:1500])
+            raise HTTPException(502, "AI provider request failed. Check backend logs.")
+        except Exception as e:
+            print("GEMINI ERROR TYPE:", type(e).__name__)
+            raise HTTPException(502, "AI content generation failed. Check backend logs.")
     desc=f' — {x.product_description}' if x.product_description else ''
     return {'mode':'template','notice':'Template-based draft, not an AI model response. Add GEMINI_API_KEY to enable Gemini. Edit and verify before publishing.','platform':x.platform,'language':x.language,'headline':f'Discover {x.product_name}','caption':f'Meet {x.product_name}{desc}. Made for {x.audience}. {x.offer} Ask us for details.','call_to_action':'Message us to learn more.','hashtags':['#ShopLocal','#SmallBusiness','#DiscoverLocal']}
 @app.get('/api/dashboard')
