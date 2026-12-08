@@ -176,22 +176,42 @@ def improvement_recommendations():
 async def generate_content(x:GenerateIn):
     key=os.getenv('GEMINI_API_KEY','').strip(); model=os.getenv('GEMINI_MODEL','gemini-2.0-flash')
     prompt=f'''Create a useful small-business marketing draft. Do not invent product features, prices, reviews, guarantees, stock, certifications or results. Clearly use only supplied facts. Return JSON keys headline,caption,call_to_action,hashtags (array). Language: {x.language}; platform: {x.platform}; tone: {x.tone}; product: {x.product_name}; details: {x.product_description}; audience: {x.audience}; offer: {x.offer or 'none'}.'''
-    if key:
+  if key:
         try:
             async with httpx.AsyncClient(timeout=35) as client:
-                r=await client.post(f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',params={'key':key},json={'contents':[{'parts':[{'text':prompt}]}],'generationConfig':{'responseMimeType':'application/json'}})
-            r.raise_for_status(); txt=r.json()['candidates'][0]['content']['parts'][0]['text']; result=json.loads(txt)
-            required={'headline','caption','call_to_action','hashtags'}
-            if not required.issubset(result) or not isinstance(result['hashtags'],list): raise ValueError('Unexpected AI response schema')
-            return {'mode':'gemini','notice':'AI-generated draft. Review factual claims and terms before publishing.','platform':x.platform,'language':x.language,**{k:result[k] for k in required}}
-       except httpx.HTTPStatusError as e:
+                r = await client.post(
+                    f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+                    params={'key': key},
+                    json={
+                        'contents': [{'parts': [{'text': prompt}]}],
+                        'generationConfig': {'responseMimeType': 'application/json'}
+                    }
+                )
+
+            r.raise_for_status()
+            txt = r.json()['candidates'][0]['content']['parts'][0]['text']
+            result = json.loads(txt)
+
+            required = {'headline', 'caption', 'call_to_action', 'hashtags'}
+            if not required.issubset(result) or not isinstance(result['hashtags'], list):
+                raise ValueError('Unexpected AI response schema')
+
+            return {
+                'mode': 'gemini',
+                'notice': 'AI-generated draft. Review factual claims and terms before publishing.',
+                'platform': x.platform,
+                'language': x.language,
+                **{k: result[k] for k in required}
+            }
+
+        except httpx.HTTPStatusError as e:
             print("GEMINI HTTP STATUS:", e.response.status_code)
             print("GEMINI ERROR DETAILS:", e.response.text[:1500])
             raise HTTPException(502, "AI provider request failed. Check backend logs.")
+
         except Exception as e:
             print("GEMINI ERROR TYPE:", type(e).__name__)
             raise HTTPException(502, "AI content generation failed. Check backend logs.")
-    desc=f' — {x.product_description}' if x.product_description else ''
     return {'mode':'template','notice':'Template-based draft, not an AI model response. Add GEMINI_API_KEY to enable Gemini. Edit and verify before publishing.','platform':x.platform,'language':x.language,'headline':f'Discover {x.product_name}','caption':f'Meet {x.product_name}{desc}. Made for {x.audience}. {x.offer} Ask us for details.','call_to_action':'Message us to learn more.','hashtags':['#ShopLocal','#SmallBusiness','#DiscoverLocal']}
 @app.get('/api/dashboard')
 def dashboard():
